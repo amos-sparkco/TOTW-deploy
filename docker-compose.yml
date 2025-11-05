@@ -1,0 +1,59 @@
+# Docker Compose for LOCAL DEVELOPMENT with local builds
+# This builds images from local code
+# For using remote GitHub images, use: docker-compose.remote.yml
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: tali-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+    networks:
+      - tali-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tali-backend
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - MONGODB_URI=mongodb://admin:password123@mongodb:27017/tali-on-the-wave?authSource=admin
+      - JWT_SECRET=my-local-dev-secret
+    depends_on:
+      - mongodb
+    networks:
+      - tali-network
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: tali-frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+    networks:
+      - tali-network
+    environment:
+      - VUE_APP_API_URL=http://localhost:3000
+
+networks:
+  tali-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+    driver: local
+  mongodb_config:
+    driver: local

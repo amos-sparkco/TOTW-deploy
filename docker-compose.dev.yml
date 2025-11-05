@@ -1,0 +1,72 @@
+# Docker Compose for DEV environment (feature branches)
+# Usage: 
+#   $env:BRANCH_NAME="mynewcicdbranch"; docker compose -f docker-compose.dev.yml up -d
+#   Or: BRANCH_NAME=mynewcicdbranch docker compose -f docker-compose.dev.yml up -d
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7
+    container_name: tali-mongodb-dev
+    ports:
+      - "27018:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD:-devpassword123}
+    volumes:
+      - mongodb-dev-data:/data/db
+    networks:
+      - tali-network-dev
+
+  # Backend API - Using branch-specific image from GitHub
+  # BRANCH_NAME environment variable must be set (e.g., "mynewcicdbranch")
+  backend:
+    image: ghcr.io/amos-sparkco/talionthewave/backend:${BRANCH_NAME:-main}
+    container_name: tali-backend-dev
+    ports:
+      - "3002:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - MONGODB_URI=mongodb://admin:${MONGODB_PASSWORD:-devpassword123}@mongodb:27017/tali-on-the-wave-dev?authSource=admin
+      - JWT_SECRET=${JWT_SECRET:-dev-secret-not-for-production}
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_PHONE_NUMBER=${TWILIO_PHONE_NUMBER}
+    depends_on:
+      - mongodb
+    networks:
+      - tali-network-dev
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Frontend - Using branch-specific image from GitHub
+  # BRANCH_NAME environment variable must be set (e.g., "mynewcicdbranch")
+  frontend:
+    image: ghcr.io/amos-sparkco/talionthewave/frontend:${BRANCH_NAME:-main}
+    container_name: tali-frontend-dev
+    ports:
+      - "80:8080"
+    depends_on:
+      - backend
+    networks:
+      - tali-network-dev
+    environment:
+      - VUE_APP_API_URL=${VUE_APP_API_URL:-http://localhost:3002}
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  tali-network-dev:
+    driver: bridge
+
+volumes:
+  mongodb-dev-data:
